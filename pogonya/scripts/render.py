@@ -40,7 +40,7 @@ if mode == 'clay':
     sh.cavity_type = 'BOTH'
     sh.show_shadows = False
     sh.show_object_outline = False
-    sc.display.render_aa = '8'
+    sc.display.render_aa = 'FXAA'
     sc.render.use_motion_blur = False
     sc.view_settings.view_transform = 'Standard'
     sc.view_settings.look = 'None'
