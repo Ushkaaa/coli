@@ -86,6 +86,29 @@ elif mode == 'clay':
             m.diffuse_color = (0.8, 0.8, 0.8, 0.22)
         else:
             m.diffuse_color = (0.62, 0.62, 0.62, 1.0)
+    # the main characters keep distinctive colours on the grey model so that they can be told apart at a glance
+    hero = {'car_black_gloss': (0.02, 0.02, 0.025), 'car_white': (0.92, 0.92, 0.9), 'chrome': (0.78, 0.78, 0.8), 'plastic_black': (0.03, 0.03, 0.03),
+            'glass_tint': (0.02, 0.02, 0.03), 'rim_black': (0.03, 0.03, 0.03), 'tire': (0.06, 0.06, 0.06), 'interior': (0.16, 0.15, 0.14),
+            'mustang_head': (1.0, 0.95, 0.7), 'mustang_tail': (0.9, 0.04, 0.03), 'paint_dark_suv': (0.10, 0.07, 0.20),
+            'paint_light_sedan': (0.95, 0.85, 0.35), 'cloth_skin': (0.78, 0.55, 0.42), 'cloth_eye': (0.02, 0.02, 0.02), 'cloth_beanie': (0.02, 0.02, 0.02),
+            'cloth_scarf': (0.03, 0.03, 0.03), 'mic': (0.02, 0.02, 0.02), 'skid': (0.02, 0.02, 0.02)}
+    for m in bpy.data.materials:
+        n = m.name
+        if n in hero:
+            m.diffuse_color = (*hero[n], 1)
+        elif n.startswith('lb_red'):
+            m.diffuse_color = (1.0, 0.05, 0.05, 1)
+        elif n.startswith('lb_blue'):
+            m.diffuse_color = (0.1, 0.25, 1.0, 1)
+        elif n.startswith('lb_white') or n.startswith('pol_head'):
+            m.diffuse_color = (0.95, 0.95, 0.9, 1)
+        elif n.startswith('pol_tail'):
+            m.diffuse_color = (0.9, 0.04, 0.03, 1)
+        elif n.startswith(('cloth_Zayd', 'cloth_Addie', 'cloth_Sibby', 'cloth_Cop')):
+            b = m.node_tree.nodes.get('Principled BSDF') if m.use_nodes else None
+            if b is not None:
+                c = b.inputs['Base Color'].default_value
+                m.diffuse_color = (min(1, c[0] * 1.6 + 0.03), min(1, c[1] * 1.6 + 0.03), min(1, c[2] * 1.6 + 0.03), 1)
     sh.show_cavity = True
     sh.cavity_type = 'BOTH'
     sh.show_shadows = False

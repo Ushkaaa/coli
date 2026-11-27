@@ -128,18 +128,59 @@ class Track:
         return self.s[np.argmin((self.x - x) ** 2 + (self.y - y) ** 2)]
 
 
-def drive(track, vkeys, wb=2.8, drift=None, s0=0.0):
-    """vkeys: [(t, speed)] piecewise linear, smoothed. Returns state dict on the fine grid."""
+def _spring(target, freq, zeta):
+    """second-order spring-damper response (the body on its suspension): lags, overshoots and settles"""
+    w = 2 * math.pi * freq
+    out = np.empty_like(target)
+    x, v = float(target[0]), 0.0
+    for k in range(len(target)):
+        v += (w * w * (target[k] - x) - 2 * zeta * w * v) * DT
+        x += v * DT
+        out[k] = x
+    return out
+
+
+def _noise(rng, cutoff_s):
+    """band-limited noise with unit standard deviation"""
+    n = gauss(rng.standard_normal(len(T)), cutoff_s)
+    return n / (n.std() + 1e-9)
+
+
+def drive(track, vkeys, wb=2.8, drift=None, s0=0.0, soft=0.8, freq=1.3, seed=0, calm=(), bumps=()):
+    """vkeys: [(t, speed)] piecewise linear, smoothed. Returns state dict on the fine grid.
+    Lessons from how real chases are shot (real cars at real speed): the car is never on rails. It hunts in its
+    lane with small steering corrections, the body rolls, dives and squats on soft springs with a lag and an
+    overshoot, and it rides the bumps of the road. `calm` = time windows where the line must stay exact."""
+    rng = np.random.default_rng(4000 + seed)
     v = np.interp(T, [k[0] for k in vkeys], [k[1] for k in vkeys])
     v = gauss(v, 0.07)
     s = s0 + np.cumsum(v) * DT - v[0] * DT
     x, y, psi, kap = track.at(s)
-    a = gauss(np.gradient(v, DT), 0.06)
-    alat = gauss(v * v * kap, 0.06)
+    a = gauss(np.gradient(v, DT), 0.05)
+    alat = gauss(v * v * kap, 0.05)
     beta = np.zeros_like(T) if drift is None else drift
-    return dict(track=track, s=s, x=x, y=y, psi=psi, yaw=psi + beta, v=v, a=a, alat=alat, kappa=kap, beta=beta,
-                steer=np.clip(np.arctan(wb * kap) - 0.9 * beta, -0.6, 0.6),
-                roll=np.clip(0.0065 * alat, -0.085, 0.085), pitch=np.clip(-0.0045 * a, -0.06, 0.06))
+    m = np.ones_like(T)
+    for c0, c1 in calm:
+        m *= 1 - sstep(T, c0 - 0.5, c0) * (1 - sstep(T, c1, c1 + 0.5))
+    fast = np.clip((v - 5.0) / 10.0, 0, 1)
+    # lane hunting: slow steering corrections of a driver at the limit
+    ph = rng.uniform(0, 6.28, 3)
+    n = (0.6 * np.sin(2 * math.pi * 0.31 * T + ph[0]) + 0.3 * np.sin(2 * math.pi * 0.73 * T + ph[1])
+         + 0.15 * np.sin(2 * math.pi * 1.3 * T + ph[2])) * 0.26 * fast * m
+    x = x - np.sin(psi) * n
+    y = y + np.cos(psi) * n
+    wyaw = np.arctan2(np.gradient(n, DT), np.maximum(v, 3.0))
+    # weight transfer through the springs
+    road = np.clip(v / 12.0, 0, 1) * m
+    roll = _spring(np.clip(0.011 * soft * alat, -0.11, 0.11) + 0.006 * soft * road * _noise(rng, 0.12), freq, 0.30)
+    pitch = _spring(np.clip(-0.0085 * soft * a, -0.075, 0.075) + 0.004 * soft * road * _noise(rng, 0.10), freq * 1.1, 0.32)
+    kick = np.zeros_like(T)
+    for tb, amp in bumps:
+        kick += amp * np.exp(-0.5 * ((T - tb) / 0.05) ** 2)
+    heave = _spring(0.012 * soft * road * _noise(rng, 0.09) + kick, freq * 1.25, 0.28)
+    pitch = pitch + 0.25 * np.gradient(heave, DT) * 0.05
+    return dict(track=track, s=s, x=x, y=y, psi=psi, yaw=psi + beta + wyaw, v=v, a=a, alat=alat, kappa=kap, beta=beta,
+                steer=np.clip(np.arctan(wb * kap) - 0.9 * beta - 2.0 * wyaw, -0.6, 0.6), roll=roll, pitch=pitch, heave=heave)
 
 
 def t_at(state, s_val):
@@ -154,7 +195,7 @@ SEC2_X = L.SEC2_X       # narrow street the sedan comes out of (north side of th
 CH_W = -6.5             # westbound line on the chase street (Mustang, SUV 1)
 CH_E = -9.55            # eastbound lane (SUV 2)
 ALLEY_XC = -130.2
-SEDAN_DT = 0.056         # tuned so that the sedan passes ~0.3 m behind the Mustang's bumper
+SEDAN_DT = -0.020         # tuned so that the sedan passes ~0.3 m behind the Mustang's bumper
 DARK_DX = 0.24          # tuned so that SUV 1 clears the dark SUV by ~0.5 m
 
 
@@ -172,14 +213,16 @@ def build_vehicles():
                line((L.ONC[1] - R_T, CH_W), (ALLEY_XC + R_A, CH_W)),
                arc((ALLEY_XC + R_A, CH_W - R_A), R_A, 90, 180),
                line((ALLEY_XC, CH_W - R_A), (ALLEY_XC, -66.0)))
-    vk = [(0, 0), (0.8, 0), (1.6, 1.3), (2.8, 1.3), (3.6, 0), (11.2, 0), (11.5, 2.6), (12.2, 7.2), (13.5, 9.5), (15.8, 22.5),
-          (18.55, 22.5), (19.3, 14.5), (20.28, 14.5), (21.6, 23.6), (24.72, 23.6), (25.2, 11.5), (25.95, 11.5), (26.6, 13.6),
-          (28.05, 13.6), (29.45, 0), (30.1, 0)]
-    # drift (extra yaw, +left): tail steps out in the U-turn, small fishtail on exit; slides into the side street and the alley
-    beta = keyf([(0, 0), (11.2, 0), (11.75, 0.16), (12.4, 0.42), (13.0, 0.36), (13.55, 0.05), (13.95, -0.11), (14.4, 0.05), (14.9, 0),
-                 (19.15, 0), (19.5, -0.07), (20.05, -0.10), (20.45, 0.04), (20.9, 0), (25.1, 0), (25.45, 0.13), (25.85, 0.17),
-                 (26.2, -0.05), (26.55, 0.02), (26.9, 0), (30, 0)])
-    V['mustang'] = drive(tr, vk, wb=2.74, drift=beta)
+    # speed: launch with wheelspin, gear changes (short flat spots), hard braking into the corners
+    vk = [(0, 0), (0.8, 0), (1.6, 1.3), (2.8, 1.3), (3.6, 0), (11.2, 0), (11.5, 2.6), (12.2, 7.2), (13.5, 9.5), (14.25, 15.2),
+          (14.42, 15.3), (15.25, 20.4), (15.42, 20.5), (16.0, 23.2), (18.55, 22.3), (19.3, 14.5), (20.28, 14.5), (21.0, 20.2), (21.16, 20.3),
+          (21.75, 23.9), (24.72, 23.4), (25.2, 11.5), (25.95, 11.5), (26.6, 13.6), (28.05, 13.6), (29.45, 0), (30.1, 0)]
+    # drift (extra yaw, +left): the tail steps out, the driver catches it and it swings back once or twice (fishtail)
+    beta = keyf([(0, 0), (11.2, 0), (11.75, 0.17), (12.4, 0.45), (13.0, 0.38), (13.5, 0.06), (13.9, -0.16), (14.3, 0.08), (14.7, -0.03), (15.1, 0),
+                 (19.1, 0), (19.45, -0.09), (19.95, -0.13), (20.4, 0.07), (20.8, -0.03), (21.2, 0), (25.05, 0), (25.4, 0.15), (25.8, 0.21),
+                 (26.15, -0.08), (26.5, 0.035), (26.9, 0), (30, 0)])
+    V['mustang'] = drive(tr, vk, wb=2.74, drift=beta, soft=1.0, freq=1.4, seed=1, calm=[(10.9, 13.9), (21.3, 22.4), (24.9, 30.1)],
+                         bumps=[(16.25, 0.035), (19.0, 0.03), (20.45, 0.025), (25.95, 0.045)])
     # ---------------- SUV 1
     stop = (-2.3, 126.8)
     appr = catmull([(L.ONC[1], 252.0), (L.ONC[1], 200.0), (L.ONC[1], 160.0), (-6.7, 150.0), (-5.9, 141.0), (-4.5, 133.0), (-3.3, 129.0), stop], 40)
@@ -191,10 +234,11 @@ def build_vehicles():
                          (-66.0, CH_W), (-100.0, CH_W), (-220.0, CH_W), (-420.0, CH_W)], 40)[1:])
     s_stop = tr1.s_of_point(*stop)
     vk1 = [(0, 22), (3.2, 22), (6.9, 0), (11.85, 0), (14.9, 14.5), (16.3, 19.5), (18.5, 19.5), (20.25, 11.5), (21.4, 11.5), (23.2, 23.5), (30.1, 23.5)]
-    st = drive(tr1, vk1, wb=3.0)
+    kw1 = dict(soft=0.6, freq=1.2, seed=2, calm=[(0, 12.5), (14.2, 15.5), (16.0, 19.2), (22.9, 24.1)], bumps=[(21.1, 0.03)])
+    st = drive(tr1, vk1, wb=3.0, **kw1)
     # shift so that it is exactly at the stop pose while parked
     i_park = int(9.0 / DT)
-    V['suv1'] = drive(tr1, vk1, wb=3.0, s0=s_stop - st['s'][i_park])
+    V['suv1'] = drive(tr1, vk1, wb=3.0, s0=s_stop - st['s'][i_park], **kw1)
     # ---------------- dark civilian SUV (beat 5): gets cut off by SUV 1
     trd = Track(line((L.ONC[1], 290.0), (L.ONC[1], 118.0)),
                 catmull([(L.ONC[1], 118.0), (-7.4 + DARK_DX * 0.4, 112.0), (-8.9 + DARK_DX, 106.0), (-9.6 + DARK_DX, 100.0), (-9.8 + DARK_DX, 92.0), (-10.2, 80.0), (-12.6, 70.0), (-13.6, 62.0), (-13.7, 40.0)], 40)[1:])
@@ -335,17 +379,17 @@ def build_camera(V):
     wA = sstep(T, 0.4, 4.6)[:, None]
     tgtA = tgtA0 * (1 - wA) + np.array([mx - 0.3, my + 2.0, 0.8]) * wA
     rigs.append((A, look(A, tgtA)))
-    # B: rear-left three-quarter, sliding forward
+    # B: rear-left three-quarter, sliding forward along the driver's side
     B = np.stack([np.full(N, -2.7), 104.6 + 1.0 * (T - 6.5), np.full(N, 2.5)], 1)
     rigs.append((B, look(B, np.tile([mx - 0.6, my + 3.2, 0.9], (N, 1)))))
-    # C: profile, ~6 m from the side
-    C = np.tile([mx - 0.865 - 6.0, my + 0.1, 1.85], (N, 1))
-    rigs.append((C, look(C, np.tile([mx, my + 0.2, 0.95], (N, 1)))))
-    # D: driver's window, slow push-in 1.65 -> 1.2 m from the glass; slightly ahead of the driver so that Addie reads behind him
-    dist = 1.65 - 0.45 * sstep(T, 8.4, 11.0)
-    yD = my - 0.39 + 0.05
-    D = np.stack([mx - 0.80 - dist, np.full(N, yD + 0.72), np.full(N, 1.13)], 1)
-    rigs.append((D, look(D, np.tile([mx + 0.05, yD + 0.02, 1.07], (N, 1)))))
+    # C: front-left three-quarter: the drone swings round the nose of the car
+    C = np.tile([mx - 3.6, my + 4.6, 1.7], (N, 1))
+    rigs.append((C, look(C, np.tile([mx, my + 0.4, 1.0], (N, 1)))))
+    # D: straight in front, low over the hood, looking back through the windshield at all three of them
+    # (driver right of frame, passenger left, the girl in the back between them); slow push-in
+    yD = my + 4.9 - 1.7 * sstep(T, 8.6, 10.8)
+    D = np.stack([np.full(N, mx - 0.03), yD, np.full(N, 1.24)], 1)
+    rigs.append((D, look(D, np.tile([mx, my - 0.75, 1.02], (N, 1)))))
     # E: pulled back and up, inside the U-turn circle, panning with the car; then eases back over the median to watch
     # SUV 1 pull out and nearly hit the dark SUV
     wE = sstep(T, 13.3, 14.9)
@@ -387,7 +431,7 @@ def build_camera(V):
     rigs.append((K, look(K, mpos * (1 - wK) + far * wK)))
 
     # partition of unity over time
-    edges = [(5.3, 6.6), (6.8, 7.9), (7.8, 8.9), (10.9, 12.3), (14.9, 16.3), (18.4, 19.9), (20.7, 21.6), (26.0, 27.3)]
+    edges = [(5.3, 6.6), (6.7, 7.9), (7.7, 8.9), (10.6, 12.1), (14.9, 16.3), (18.4, 19.9), (20.7, 21.6), (26.0, 27.3)]
     W = np.zeros((len(rigs), N))
     prev = np.ones(N)
     for i, (a, b) in enumerate(edges):
@@ -405,6 +449,17 @@ def build_camera(V):
     dirv = d0 * (1 - w0) + dirv * w0
     dirv /= np.linalg.norm(dirv, axis=1)[:, None]
 
+    # a real drone is never perfectly still: slight breathing of position and aim, growing with speed.
+    # Off in the first half second (frame 0 must match the reference), under the SUV, and in the close two-shot.
+    rngc = np.random.default_rng(77)
+    spd = np.linalg.norm(np.gradient(pos, DT, axis=0), axis=1)
+    life = sstep(T, 0.5, 2.0) * (1 - sstep(T, 16.2, 16.8) * (1 - sstep(T, 18.5, 19.2))) * (1 - 0.75 * sstep(T, 8.0, 8.8) * (1 - sstep(T, 10.8, 11.5)))
+    amp = (0.025 + 0.05 * np.clip(spd / 20.0, 0, 1)) * life
+    pos = pos + np.stack([_noise(rngc, 0.35), _noise(rngc, 0.35), 0.6 * _noise(rngc, 0.35)], 1) * amp[:, None]
+    aim = (0.0025 + 0.004 * np.clip(spd / 20.0, 0, 1)) * life
+    dirv = dirv + np.stack([_noise(rngc, 0.3), _noise(rngc, 0.3), _noise(rngc, 0.3)], 1) * aim[:, None]
+    dirv /= np.linalg.norm(dirv, axis=1)[:, None]
+
     # bank from horizontal lateral acceleration (only a drone-like lean, never in the tight passes)
     vel = np.gradient(pos, DT, axis=0)
     acc = gauss(np.gradient(vel, DT, axis=0), 0.32)
@@ -415,7 +470,7 @@ def build_camera(V):
     mask = (1 - sstep(T, 7.4, 8.2) * (1 - sstep(T, 10.9, 11.6))) * (1 - sstep(T, 16.3, 16.9) * (1 - sstep(T, 18.5, 19.1))) * (1 - sstep(T, 26.6, 27.4)) * sstep(T, 0.3, 1.5)
     mask = mask * (1 - 0.8 * sstep(T, 18.9, 19.3) * (1 - sstep(T, 20.4, 20.9)))      # keep the horizon level while the car is on two wheels
     bank = gauss(bank * mask, 0.2)
-    focal = keyf([(0, 24), (4.0, 28), (6.5, 33), (7.5, 35), (8.2, 42), (8.9, 50), (10.9, 50), (11.9, 32), (12.6, 28), (16.2, 28), (16.9, 18),
+    focal = keyf([(0, 24), (4.0, 28), (6.5, 33), (7.5, 35), (8.2, 40), (8.9, 50), (10.7, 50), (11.8, 32), (12.6, 28), (16.2, 28), (16.9, 18),
                   (18.5, 18), (19.4, 24), (21.0, 24), (21.8, 28), (24.4, 28), (25.2, 24), (30, 24)])
     up0 = np.cross(right, dirv)
     up = up0 * np.cos(bank)[:, None] + right * np.sin(bank)[:, None]

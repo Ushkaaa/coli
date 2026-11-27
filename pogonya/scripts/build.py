@@ -63,6 +63,8 @@ c_hero = new_collection('Heroes')
 mu = VH.build_mustang(c_hero)
 mu['pivot'] = 1
 tw = A.two_wheel()
+# in the two-wheel corner the lean comes from the tilt itself, so tame the ordinary body roll there
+V['mustang']['roll'] = V['mustang']['roll'] * (1 - 0.65 * A.sstep(T, 18.9, 19.2) * (1 - A.sstep(T, 20.3, 20.8)))
 burn = 70.0 * A.sstep(T, 11.2, 11.45) * (1 - A.sstep(T, 12.3, 13.3))
 PO.bake_hero(mu, V['mustang'], extra=tw, burnout=burn)
 suv1 = VH.build_police(c_hero, 'SUV1', lift=0.19, hero=True, phase=0)

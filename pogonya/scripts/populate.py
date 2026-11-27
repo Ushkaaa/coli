@@ -97,7 +97,7 @@ def add_static_traffic(coll, meshes, rng, cam_y_reserved):
 def bake_simple(obj, st, z=0.0):
     """whole object: position, yaw, pitch (nose dive) and roll"""
     obj.rotation_mode = 'XYZ'
-    bake(obj, 'location', np.stack([fr(st['x']), fr(st['y']), np.full(A.NF, z)], 1))
+    bake(obj, 'location', np.stack([fr(st['x']), fr(st['y']), z + fr(st['heave'])], 1))
     bake(obj, 'rotation_euler', np.stack([fr(st['roll']), fr(st['pitch']), fr(st['yaw'])], 1))
 
 
@@ -111,13 +111,13 @@ def bake_hero(car, st, extra=None, burnout=None):
     bake(root, 'rotation_euler', np.stack([np.zeros(n), np.zeros(n), fr(st['yaw'])], 1))
     roll = fr(st['roll']).copy()
     pitch = fr(st['pitch']).copy()
-    heave = np.zeros(n)
+    heave = fr(st['heave']).copy()
     droop = np.zeros(n)
     if extra is not None:
         bake(tilt, 'rotation_euler', -fr(extra['tilt']) * car.get('pivot', 1), index=0)
         roll = roll - fr(extra['body_roll'])
         pitch = pitch + fr(extra['pitch'])
-        heave = fr(extra['heave'])
+        heave = heave + fr(extra['heave'])
         droop = fr(extra['droop'])
     bake(body, 'rotation_euler', np.stack([roll, pitch, np.zeros(n)], 1))
     bake(body, 'location', np.stack([np.zeros(n), np.zeros(n), heave], 1))
@@ -323,10 +323,12 @@ def add_occupants(coll, mustang, suv1):
                           (19.2, 0), (19.8, -30), (20.6, 0), (22.0, -35), (22.5, 0), (25.3, 35), (26.5, 0), (28.5, 20)])
     out['addie'] = a
     # Sibby, rear seat (behind the tint)
-    s = PP.seated('Sibby', 'sibby', coll)
+    # Sibby sits in the middle of the back seat, leaning forward between the front seats with her hands on their
+    # backs, so that she reads through the windshield between Zayd and Addie
+    s = PP.seated('Sibby', 'sibby', coll, hands={'L': (0.52, 0.30, 0.58), 'R': (0.52, -0.30, 0.58)})
     s['root'].parent = body
-    s['root'].location = (seat['x'] - 0.90, -0.15, seat['z'] - 0.07)
-    s['root'].rotation_euler = (0, -0.5, 0)
+    s['root'].location = (seat['x'] - 0.70, 0.0, seat['z'] - 0.03)
+    s['root'].rotation_euler = (0, 0.10, 0)
     head_keys(s['head'], [(0, 10), (11.0, 10), (13.5, 150), (17.0, 160), (19.0, 20), (30, 0)])
     out['sibby'] = s
     # soft fill light in the cabin so faces read in the window close-up
