@@ -111,7 +111,11 @@ elif mode == 'clay':
                 m.diffuse_color = (min(1, c[0] * 1.6 + 0.03), min(1, c[1] * 1.6 + 0.03), min(1, c[2] * 1.6 + 0.03), 1)
     sh.show_cavity = True
     sh.cavity_type = 'BOTH'
-    sh.show_shadows = False
+    # one soft directional light with contact shadows (what a blockout reference should carry)
+    sh.show_shadows = True
+    sh.shadow_intensity = 0.32
+    sc.display.light_direction = (0.35, -0.45, 0.82)
+    sc.display.shadow_focus = 0.2
     sh.show_object_outline = False
     sc.display.render_aa = 'FXAA'
     sc.render.use_motion_blur = False

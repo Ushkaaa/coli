@@ -38,7 +38,7 @@ def add_static_traffic(coll, meshes, rng, cam_y_reserved):
     # ---- the jam: four lanes heading +Y, bumper to bumper, brake lights on
     for li, lx in enumerate(L.JAM):
         y = -292.0 + rng.uniform(0, 4)
-        while y < 1480.0:
+        while y < 432.0:
             p = rng.random()
             if li == 3 and p < 0.035:
                 kind = 'bus'
@@ -52,6 +52,17 @@ def add_static_traffic(coll, meshes, rng, cam_y_reserved):
             if li == 0 and cam_y_reserved[0] < yc + ln / 2 and yc - ln / 2 < cam_y_reserved[1]:
                 continue
             put(kind, True, lx + rng.uniform(-0.22, 0.22), yc, math.pi / 2 + rng.uniform(-0.025, 0.025), L.hill(lx, yc))
+    # far part of the jam: merged into long low masses (tiny separate cars flicker in a video reference)
+    far = MeshBuilder()
+    grey = mat('far_traffic_mass', (0.3, 0.3, 0.31), rough=0.6)
+    for lx in L.JAM:
+        y = 434.0
+        while y < 1480.0:
+            ln = float(rng.uniform(22, 40))
+            z0 = L.hill(lx, y + ln / 2)
+            far.box(lx - 0.95, lx + 0.95, y, y + ln, z0 + 0.3, z0 + 1.5, grey)
+            y += ln + float(rng.uniform(1.5, 3.0))
+    far.build('FarTrafficMass', coll)
     # ---- kerb parking on the chase street (y=-8) and S1, both sides, with free mouths
     def row(x0, x1, y, yaw, fill=0.7, skip=()):
         x = x0
@@ -288,12 +299,22 @@ def _loc(v, rec):
 
 
 def add_occupants(coll, mustang, suv1):
+    """Seats the three heroes and the cop and keys their acting from the storyboard (agents/02-storyboard.md).
+    Mannequins carry heads, torsos, the hand to the gear lever, the hand on the grab handle and the microphone;
+    eyes, mouth and breath are left to the text prompt."""
     out = {}
+    F = A.FPS
     seat = mustang['seat']
     sw = mustang['steering']
     body = mustang['body']
     rec = seat['recline']
-    # Zayd, driver (left). Hands on the wheel; right arm later drops to the shifter.
+
+    def lean(obj, pairs, axis):
+        obj.rotation_mode = 'XYZ'
+        base = obj.rotation_euler[axis]
+        keys(obj, 'rotation_euler', [(t * F, base + v) for t, v in pairs], index=axis, interp='BEZIER')
+
+    # ---- Zade: control. Still head, the eyes do the work; one look at the mirror, one at the lanes, one at Addie's hand.
     hip = np.array([seat['x'] + 0.02, seat['y'], seat['z']])
     wheel = np.array(sw) - hip
     z = PP.seated('Zayd', 'zayd', coll, hands={'L': _loc(wheel + [-0.03, 0.15, 0.05], rec), 'R': _loc(wheel + [-0.03, -0.15, 0.05], rec)})
@@ -301,35 +322,44 @@ def add_occupants(coll, mustang, suv1):
     z['root'].location = tuple(hip)
     z['root'].rotation_euler = (0, -rec, 0)
     z['head'].rotation_euler = (0, rec, 0)
-    head_keys(z['head'], [(0, 12), (2.0, 16), (3.5, 8), (5.0, 18), (6.5, 20), (8.2, 18), (8.55, -24), (8.95, -22), (9.2, 48), (9.45, 40),
-                          (9.7, -18), (10.2, -14), (10.5, 22), (11.2, 30), (12.2, 55), (13.2, 30), (14.0, 5), (15.5, 0), (18.6, -6),
-                          (19.3, -35), (20.3, -12), (21.0, 0), (22.0, -20), (22.4, 0), (24.6, 20), (25.4, 50), (26.2, 10), (28.5, 0), (29.5, -30)])
-    head_keys(z['head'], [(0, 17 + 2), (8.5, 17 + 2), (8.6, 17 - 8), (8.95, 17 - 8), (9.2, 17 + 3), (30, 17 + 3)], axis=1)
+    head_keys(z['head'], [(0, 10), (6.6, 12), (8.4, 12), (8.6, -22), (8.95, -20), (9.15, 35), (9.45, 33), (9.6, -25), (9.9, -8), (10.5, -5),
+                          (11.2, 35), (12.2, 70), (13.4, 40), (14.2, 5), (18.6, -5), (19.3, -30), (20.3, -10), (21.0, 0), (22.0, -15),
+                          (22.4, 0), (24.6, 35), (25.4, 55), (26.2, 10), (28.5, 0), (29.5, -20)])
+    head_keys(z['head'], [(0, 17 + 2), (8.4, 17 + 2), (8.6, 17 - 8), (8.95, 17 - 8), (9.15, 17 + 3), (30, 17 + 3)], axis=1)
     ar = z['arms']['R']
     ar.rotation_mode = 'XYZ'
-    # shifter is low between the seats: swing the right arm down/inwards, then back to the wheel for the turn
-    keys(ar, 'rotation_euler', [(0, 0), (10.2 * 24, 0), (10.75 * 24, math.radians(38)), (11.6 * 24, math.radians(38)), (12.3 * 24, 0),
-                                (24.9 * 24, 0), (25.2 * 24, math.radians(30)), (25.6 * 24, 0)], index=1, interp='BEZIER')
-    keys(ar, 'rotation_euler', [(0, 0), (10.2 * 24, 0), (10.75 * 24, math.radians(-22)), (11.6 * 24, math.radians(-22)), (12.3 * 24, 0)], index=2, interp='BEZIER')
+    keys(ar, 'rotation_euler', [(0, 0), (10.5 * F, 0), (10.9 * F, math.radians(38)), (11.5 * F, math.radians(38)), (12.2 * F, 0),
+                                (24.9 * F, 0), (25.2 * F, math.radians(30)), (25.6 * F, 0)], index=1, interp='BEZIER')
+    keys(ar, 'rotation_euler', [(0, 0), (10.5 * F, 0), (10.9 * F, math.radians(-22)), (11.5 * F, math.radians(-22)), (12.2 * F, 0)], index=2, interp='BEZIER')
+    lean(z['root'], [(0, 0), (19.2, 0), (19.5, 0.07), (20.3, 0.07), (20.6, 0)], 1)        # shoulders up, arms straight on two wheels
     out['zayd'] = z
-    # Addie, passenger (right): pink puffer, hands on lap; looks at the cop, then at Zayd, then braces
+    # ---- Addie: trusts him, her body does not. Right hand on the grab handle above the door, left palm to the dash.
     hipA = np.array([seat['x'] + 0.02, -seat['y'], seat['z']])
-    a = PP.seated('Addie', 'addie', coll, hands={'L': (0.30, 0.10, 0.17), 'R': (0.33, -0.20, 0.30)})
+    a = PP.seated('Addie', 'addie', coll, hands={'L': (0.30, 0.10, 0.17), 'R': (0.10, -0.36, 0.62)})
     a['root'].parent = body
     a['root'].location = tuple(hipA)
     a['root'].rotation_euler = (0, -rec, 0)
     a['head'].rotation_euler = (0, rec, 0)
-    head_keys(a['head'], [(0, 20), (4.0, 24), (6.5, 28), (9.3, 26), (9.75, 62), (10.6, 55), (11.3, 15), (12.4, 40), (13.5, 10), (15.0, 0),
-                          (19.2, 0), (19.8, -30), (20.6, 0), (22.0, -35), (22.5, 0), (25.3, 35), (26.5, 0), (28.5, 20)])
+    head_keys(a['head'], [(0, 22), (6.6, 25), (8.2, 25), (8.45, 58), (9.5, 52), (9.75, 18), (11.2, 10), (11.6, -30), (13.0, 0), (15.0, 0),
+                          (19.2, 0), (19.5, -25), (20.3, -20), (20.7, 0), (22.0, -35), (22.5, 0), (25.3, 35), (26.5, 0), (28.5, 20)])
+    al = a['arms']['L']
+    al.rotation_mode = 'XYZ'
+    keys(al, 'rotation_euler', [(0, 0), (9.6 * F, 0), (9.85 * F, -0.95), (11.2 * F, -0.95), (13.6 * F, -0.4), (18.8 * F, -0.4),
+                                (19.3 * F, -0.95), (20.5 * F, -0.6), (30 * F, -0.3)], index=1, interp='BEZIER')
+    lean(a['root'], [(0, 0), (11.1, 0), (11.5, -0.18), (12.6, -0.10), (13.7, 0.12), (14.3, 0), (19.2, 0), (19.5, 0.12), (20.3, 0.10), (20.7, 0)], 0)
     out['addie'] = a
-    # Sibby, rear seat (behind the tint)
-    # Sibby sits in the middle of the back seat, leaning forward between the front seats with her hands on their
-    # backs, so that she reads through the windshield between Zayd and Addie
+    # ---- Sibby: this is a ride. Between the front seats, elbows on their backs; thrown back when the car launches.
     s = PP.seated('Sibby', 'sibby', coll, hands={'L': (0.52, 0.30, 0.58), 'R': (0.52, -0.30, 0.58)})
     s['root'].parent = body
     s['root'].location = (seat['x'] - 0.70, 0.0, seat['z'] - 0.03)
     s['root'].rotation_euler = (0, 0.10, 0)
-    head_keys(s['head'], [(0, 10), (11.0, 10), (13.5, 150), (17.0, 160), (19.0, 20), (30, 0)])
+    head_keys(s['head'], [(0, 15), (5.0, 20), (7.0, 20), (7.5, -25), (8.1, 20), (8.7, -25), (9.3, 15), (9.6, 0), (11.0, 0), (12.5, -40),
+                          (13.6, 150), (17.6, 160), (19.0, 20), (30, 0)])
+    head_keys(s['head'], [(0, 0), (4.8, 0), (5.3, 14), (8.2, 14), (8.6, 0), (30, 0)], axis=0)        # head tilted at the loudhailer
+    lean(s['root'], [(0, 0), (10.5, 0), (11.2, 0.0), (11.6, -0.42), (13.0, -0.30), (14.5, -0.12), (30, -0.12)], 1)
+    for arm in s['arms'].values():
+        arm.rotation_mode = 'XYZ'
+        keys(arm, 'rotation_euler', [(0, 0), (10.5 * F, 0), (11.6 * F, 0.9), (30 * F, 0.9)], index=1, interp='BEZIER')    # lets go of the seat backs
     out['sibby'] = s
     # soft fill light in the cabin so faces read in the window close-up
     ld = bpy.data.lights.new('Mustang_cabin_fill', 'POINT')
@@ -355,7 +385,8 @@ def add_occupants(coll, mustang, suv1):
     c['root'].parent = suv1['body']
     c['root'].location = tuple(hip1)
     c['root'].rotation_euler = (0, -rec1, 0)
-    head_keys(c['head'], [(0, 0), (4, -5), (6.9, -28), (11.2, -28), (11.9, 25), (13.0, 60), (14.5, 10), (30, 0)])
+    head_keys(c['head'], [(0, 0), (3.5, -5), (6.6, -25), (11.2, -25), (11.6, 10), (13.0, 50), (14.6, 10), (14.9, -25), (15.6, 0), (30, 0)])
+    lean(c['root'], [(0, 0), (3.5, 0.14), (8.2, 0.16), (8.5, -0.06), (11.2, -0.06), (11.6, 0.12), (30, 0.08)], 1)
     out['cop'] = c
     return out
 

@@ -196,7 +196,8 @@ CH_W = -6.5             # westbound line on the chase street (Mustang, SUV 1)
 CH_E = -9.55            # eastbound lane (SUV 2)
 ALLEY_XC = -130.2
 SEDAN_DT = -0.020         # tuned so that the sedan passes ~0.3 m behind the Mustang's bumper
-DARK_DX = 0.24          # tuned so that SUV 1 clears the dark SUV by ~0.5 m
+DARK_DX = 0.10          # tuned so that SUV 1 clears the dark SUV by ~0.5 m
+DARK_DT = -0.50           # time shift of the dark SUV (tuned together with DARK_DX)
 
 
 def build_vehicles():
@@ -233,7 +234,7 @@ def build_vehicles():
                 catmull([(L.ONC[1] - R1, CH_W), (-30.0, CH_W), (-37.0, CH_W - 0.3), (-43.0, -7.9), (SEC2_X, -8.25), (-53.0, -7.9), (-59.0, CH_W - 0.2),
                          (-66.0, CH_W), (-100.0, CH_W), (-220.0, CH_W), (-420.0, CH_W)], 40)[1:])
     s_stop = tr1.s_of_point(*stop)
-    vk1 = [(0, 22), (3.2, 22), (6.9, 0), (11.85, 0), (14.9, 14.5), (16.3, 19.5), (18.5, 19.5), (20.25, 11.5), (21.4, 11.5), (23.2, 23.5), (30.1, 23.5)]
+    vk1 = [(0, 22.2), (3.4, 22.2), (6.6, 0), (11.5, 0), (14.8, 14.0), (16.2, 21.0), (18.2, 21.0), (19.9, 11.5), (21.1, 11.5), (22.9, 23.5), (30.1, 23.5)]
     kw1 = dict(soft=0.6, freq=1.2, seed=2, calm=[(0, 12.5), (14.2, 15.5), (16.0, 19.2), (22.9, 24.1)], bumps=[(21.1, 0.03)])
     st = drive(tr1, vk1, wb=3.0, **kw1)
     # shift so that it is exactly at the stop pose while parked
@@ -242,10 +243,10 @@ def build_vehicles():
     # ---------------- dark civilian SUV (beat 5): gets cut off by SUV 1
     trd = Track(line((L.ONC[1], 290.0), (L.ONC[1], 118.0)),
                 catmull([(L.ONC[1], 118.0), (-7.4 + DARK_DX * 0.4, 112.0), (-8.9 + DARK_DX, 106.0), (-9.6 + DARK_DX, 100.0), (-9.8 + DARK_DX, 92.0), (-10.2, 80.0), (-12.6, 70.0), (-13.6, 62.0), (-13.7, 40.0)], 40)[1:])
-    vkd = [(0, 8), (7, 8), (9, 15), (14.25, 15), (15.0, 7.0), (16.6, 7.0), (18.0, 9), (19.5, 6), (21.2, 0), (30.1, 0)]
+    vkd = [(0, 8), (7, 8), (9, 15), (14.25 + DARK_DT, 15), (15.0 + DARK_DT, 7.0), (16.6, 7.0), (18.0, 9), (19.5, 6), (21.2, 0), (30.1, 0)]
     std = drive(trd, vkd, wb=2.85)
     s_ref = trd.s_of_point(L.ONC[1], 118.0)
-    V['dark'] = drive(trd, vkd, wb=2.85, s0=s_ref - std['s'][int(14.2 / DT)])
+    V['dark'] = drive(trd, vkd, wb=2.85, s0=s_ref - std['s'][int((14.2 + DARK_DT) / DT)])
     # ---------------- light sedan (beat 8)
     trs = Track(line((SEC2_X, 45.0), (SEC2_X, -6.0)))
     vks = [(0, 0), (18.0 + SEDAN_DT, 0), (18.6 + SEDAN_DT, 9), (21.42 + SEDAN_DT, 9), (22.08 + SEDAN_DT, 0), (30.1, 0)]
@@ -256,7 +257,7 @@ def build_vehicles():
     tr2 = Track(line((-345.0, CH_E), (30.0, CH_E)))
     vk2 = [(0, 0), (18.5, 0), (19.0, 26.5), (27.4, 26.5), (29.6, 7), (30.1, 7)]
     st2 = drive(tr2, vk2, wb=3.0)
-    V['suv2'] = drive(tr2, vk2, wb=3.0, s0=tr2.s_of_point(ALLEY_XC, CH_E) - st2['s'][int(26.45 / DT)])
+    V['suv2'] = drive(tr2, vk2, wb=3.0, s0=tr2.s_of_point(ALLEY_XC, CH_E) - st2['s'][int(26.3 / DT)])
     # ---------------- SUV 3 (down the avenue, seen from above the alley at the end)
     tr3 = Track(line((L.ONC[1], 615.0), (L.ONC[1], -320.0)))
     V['suv3'] = drive(tr3, [(0, 25), (30.1, 25)], wb=3.0)
@@ -356,6 +357,9 @@ def two_wheel(t0=19.14):
 # camera
 # ----------------------------------------------------------------------------
 def build_camera(V):
+    """One continuous drone take built from the storyboard (agents/02-storyboard.md).
+    No hover rigs: every segment is a moving path, so the drone never stops; the only slow part is the creeping
+    push-in on the three faces. Positions are keyed in time and interpolated with monotone cubics."""
     mu, s1 = V['mustang'], V['suv1']
     N = len(T)
     c = calib.CAM
@@ -363,75 +367,70 @@ def build_camera(V):
     d0 = np.array([-math.sin(c['yaw']) * math.cos(c['pitch']), math.cos(c['yaw']) * math.cos(c['pitch']), -math.sin(c['pitch'])])
     mpos = np.stack([mu['x'], mu['y'], np.full(N, 0.75)], 1)
     mx, my = L.MUSTANG_START
-
-    rigs = []  # (pos Nx3, dir Nx3)
+    I = lambda t: int(round(t / DT))
 
     def look(pos, tgt):
         d = tgt - pos
         return d / np.linalg.norm(d, axis=1)[:, None]
 
-    # A: dive from the reference pose along the jam
-    Ta = 6.4
-    u = 0.35 * np.clip(T / Ta, 0, 1.4) + 0.65 * sstep(T, 0, Ta)
-    u = np.clip(u, 0, 1.25)
-    A = np.stack([P0[0] + (-0.6 - P0[0]) * u, P0[1] + (97.0 - P0[1]) * u, 4.0 + (P0[2] - 4.0) * np.clip(1 - u, 0, 1) ** 1.5], 1)
-    tgtA0 = P0 + d0 * 150.0
-    wA = sstep(T, 0.4, 4.6)[:, None]
-    tgtA = tgtA0 * (1 - wA) + np.array([mx - 0.3, my + 2.0, 0.8]) * wA
-    rigs.append((A, look(A, tgtA)))
-    # B: rear-left three-quarter, sliding forward along the driver's side
-    B = np.stack([np.full(N, -2.7), 104.6 + 1.0 * (T - 6.5), np.full(N, 2.5)], 1)
-    rigs.append((B, look(B, np.tile([mx - 0.6, my + 3.2, 0.9], (N, 1)))))
-    # C: front-left three-quarter: the drone swings round the nose of the car
-    C = np.tile([mx - 3.6, my + 4.6, 1.7], (N, 1))
-    rigs.append((C, look(C, np.tile([mx, my + 0.4, 1.0], (N, 1)))))
-    # D: straight in front, low over the hood, looking back through the windshield at all three of them
-    # (driver right of frame, passenger left, the girl in the back between them); slow push-in
-    yD = my + 4.9 - 1.7 * sstep(T, 8.6, 10.8)
-    D = np.stack([np.full(N, mx - 0.03), yD, np.full(N, 1.24)], 1)
-    rigs.append((D, look(D, np.tile([mx, my - 0.75, 1.02], (N, 1)))))
-    # E: pulled back and up, inside the U-turn circle, panning with the car; then eases back over the median to watch
-    # SUV 1 pull out and nearly hit the dark SUV
-    wE = sstep(T, 13.3, 14.9)
-    E = np.stack([mx - 5.1 + 0.45 - 1.2 * wE, my + 0.5 + 8.0 * wE, 4.0 + 0.6 * wE], 1)
-    mid = np.stack([0.5 * (s1['x'] + V['dark']['x']), 0.5 * (s1['y'] + V['dark']['y']) - 3.0, np.full(N, 0.8)], 1)
-    wT = sstep(T, 13.5, 14.6)[:, None]
-    rigs.append((E, look(E, mpos * [1, 1, 0.8] * (1 - wT) + mid * wT)))
-    # F: behind SUV 1 along its track, then under it and out in front (d = metres ahead of its centre)
-    d = keyf([(0, -10), (15.6, -10), (16.4, -7.6), (16.9, -4.7), (17.15, -3.2), (18.35, 2.9), (18.8, 5.0), (19.4, 7.0), (30, 7.0)])
-    zF = keyf([(0, 3.0), (15.8, 3.0), (16.4, 1.9), (16.9, 0.62), (17.12, 0.24), (18.35, 0.22), (18.6, 0.30), (19.2, 1.2), (30, 1.2)])
-    fx, fy, fpsi, _ = s1['track'].at(s1['s'] + d)
-    lat = keyf([(0, 1.5), (15.9, 1.5), (16.8, 0.15), (18.4, 0.15), (19.2, 0.5), (30, 0.5)])     # off to the side so the Mustang is seen past the SUV
-    F = np.stack([fx - np.sin(fpsi) * lat, fy + np.cos(fpsi) * lat, zF], 1)
-    ax_, ay_, _, _ = s1['track'].at(s1['s'] + d + 30.0)
-    zt = keyf([(0, 0.9), (16.4, 0.9), (17.0, 0.5), (18.3, 0.55), (19.0, 0.8), (30, 0.8)])
-    rigs.append((F, look(F, np.stack([ax_, ay_, zt], 1))))
-    # H: outside-rear three-quarter of the Mustang through the right-hand turn, LOW while the inner wheels are in
-    # the air (so the gap under them reads), then rising along the outer arc. Offsets in the car frame (back, left, z).
-    rel = [(18.6, (-12.0, 0.6, 0.9)), (19.05, (-8.6, 1.3, 0.85)), (19.45, (-5.6, 1.9, 0.68)), (19.8, (-5.0, 2.0, 0.64)), (20.15, (-5.2, 1.8, 0.85)),
-           (20.5, (-6.5, 1.2, 2.0)), (21.0, (-9.0, 0.4, 3.8)), (21.5, (-10.0, 0.0, 4.4))]
-    ob = keyf([(k[0], k[1][0]) for k in rel])
-    ol = keyf([(k[0], k[1][1]) for k in rel])
-    oz = keyf([(k[0], k[1][2]) for k in rel])
-    yw = gauss(mu['yaw'], 0.28)
-    H = np.stack([mu['x'] + np.cos(yw) * ob - np.sin(yw) * ol, mu['y'] + np.sin(yw) * ob + np.cos(yw) * ol, oz], 1)
-    rigs.append((H, look(H, mpos * [1, 1, 0.9])))
-    # G: chase along the Mustang's own track: behind/above on the side street, closing in and dropping into the alley
-    dG = keyf([(0, -10.0), (21.3, -10.0), (21.9, -12.5), (22.6, -12.5), (23.5, -9.5), (24.3, -8.0), (25.3, -6.5), (30, -6.5)])
-    zG = keyf([(0, 4.4), (21.3, 4.4), (21.9, 4.9), (22.6, 4.9), (23.5, 4.2), (24.3, 4.0), (25.4, 2.2), (26.4, 1.7), (30, 1.7)])
-    gx, gy, _, _ = mu['track'].at(mu['s'] + dG)
-    G = np.stack([gx, gy, zG], 1)
-    hx, hy, _, _ = mu['track'].at(mu['s'] + keyf([(0, 7.0), (24.2, 7.0), (25.2, 2.5), (30, 2.5)]))
-    rigs.append((G, look(G, np.stack([hx, hy, np.full(N, 0.7)], 1))))
-    # K: stop just inside the alley, rise straight up to ~35 m, tilting down, easing round towards the avenue
-    zK = 1.7 + 33.3 * sstep(T, 26.95, 30.35)
-    K = np.stack([np.full(N, ALLEY_XC + 0.12), L.ALLEY_Y1 - 3.3 - 1.4 * sstep(T, 26.2, 27.8), zK], 1)
-    wK = sstep(T, 27.3, 29.7)[:, None]
-    far = np.array([K[0, 0] + 67.0 * math.sin(math.radians(11)), K[-1, 1] - 67.0 * math.cos(math.radians(11)), 0.0])
-    rigs.append((K, look(K, mpos * (1 - wK) + far * wK)))
+    def world(keys):
+        return np.stack([keyf([(k[0], k[1][j]) for k in keys]) for j in range(3)], 1)
 
-    # partition of unity over time
-    edges = [(5.3, 6.6), (6.7, 7.9), (7.7, 8.9), (10.6, 12.1), (14.9, 16.3), (18.4, 19.9), (20.7, 21.6), (26.0, 27.3)]
+    def carframe(st, keys, smooth=0.28):
+        """keys: (t, (forward, left, z)) offsets in the car's own frame (yaw smoothed like a drone that lags)"""
+        f = keyf([(k[0], k[1][0]) for k in keys])
+        l = keyf([(k[0], k[1][1]) for k in keys])
+        z = keyf([(k[0], k[1][2]) for k in keys])
+        yw = gauss(st['yaw'], smooth)
+        return np.stack([st['x'] + np.cos(yw) * f - np.sin(yw) * l, st['y'] + np.sin(yw) * f + np.cos(yw) * l, z], 1)
+
+    # ---- A (0 - 14 s): dive from the reference pose, flatten along the driver's side, wrap round the nose to the
+    # windshield (the one slow moment), then get pushed back and up by the lunging car, hooking left outside its U-turn
+    A = world([(0.0, tuple(P0)), (1.2, (P0[0] - 2.4, 11.0, 63.6)), (2.4, (P0[0] - 6.7, 30.5, 48.7)), (3.5, (mx + 8.0, my - 56.0, 30.0)),
+               (5.0, (mx + 0.1, my - 30.0, 8.0)), (6.1, (1.95, my - 7.2, 3.5)), (7.0, (0.2, my - 1.4, 2.2)), (8.0, (0.4, my + 4.4, 1.6)),
+               (9.0, (mx - 0.5, my + 5.5, 1.4)), (10.0, (mx + 0.05, my + 4.8, 1.3)), (11.0, (mx + 0.7, my + 4.2, 1.25)),
+               (11.7, (mx + 1.35, my + 5.5, 1.9)), (12.4, (mx + 1.2, my + 9.4, 3.5)), (13.2, (mx - 0.9, my + 9.9, 4.1)),
+               (14.0, (mx - 3.6, my + 7.6, 4.5)), (15.0, (mx - 7.5, my + 1.0, 4.6))])
+    w1 = sstep(T, 0.4, 3.6)[:, None]
+    w3 = sstep(T, 7.4, 9.0)[:, None]
+    tgtA = (P0 + d0 * 150.0) * (1 - w1) + np.array([mx - 0.2, my + 2.5, 0.8]) * w1
+    tgtA = tgtA * (1 - w3) + np.array([mx, my - 0.6, 1.03]) * w3                 # the three faces behind the windshield
+    w4 = sstep(T, 11.0, 11.9)[:, None]
+    tgtA = tgtA * (1 - w4) + mpos * [1, 1, 0.9] * w4
+    # ---- B (14 - 18.5 s): falls into the police SUV's wake, sinks, passes under it rear to front, comes out ahead
+    d = keyf([(0, -9.6), (14.9, -9.6), (15.7, -7.3), (16.4, -4.6), (17.6, 1.4), (18.0, 4.2), (18.6, 7.0), (30, 7.0)])
+    zB = keyf([(0, 4.5), (14.9, 4.5), (15.7, 2.3), (16.25, 0.52), (16.5, 0.245), (17.6, 0.24), (18.0, 0.4), (18.6, 0.58), (30, 0.6)])
+    latB = keyf([(0, 1.5), (14.9, 1.5), (16.0, 0.4), (16.4, 0.15), (17.8, 0.15), (18.6, -0.9), (30, -0.9)])
+    fx, fy, fpsi, _ = s1['track'].at(s1['s'] + d)
+    B = np.stack([fx - np.sin(fpsi) * latB, fy + np.cos(fpsi) * latB, zB], 1)
+    ax_, ay_, _, _ = s1['track'].at(s1['s'] + d + 30.0)
+    wB = sstep(T, 16.0, 16.6)[:, None]
+    s1pos = np.stack([s1['x'], s1['y'], np.full(N, 1.0)], 1)
+    tgtB = (0.6 * s1pos + 0.4 * mpos) * (1 - wB) + np.stack([ax_, ay_, np.full(N, 0.55)], 1) * wB
+    # ---- C (18.5 - 21 s): low on the INSIDE rear quarter of the Mustang through the right-hander, so the lifted
+    # right-hand wheels and the gap under them are large in frame; then up and behind
+    Cc = carframe(mu, [(18.4, (-9.6, -0.9, 0.58)), (19.0, (-9.4, -1.5, 0.6)), (19.35, (-6.0, -2.2, 0.5)), (20.3, (-5.4, -2.2, 0.5)),
+                       (20.6, (-7.0, -1.2, 1.6)), (21.0, (-10.4, 0.5, 3.5)), (21.4, (-10.0, 1.0, 4.3))])
+    yw = gauss(mu['yaw'], 0.28)
+    sill = np.stack([mu['x'] + np.sin(yw) * 0.55, mu['y'] - np.cos(yw) * 0.55, np.full(N, 0.35)], 1)
+    # ---- D (21 - 24 s): chase from behind and above along the Mustang's own line
+    dD = keyf([(0, -10.0), (21.0, -10.0), (21.9, -11.5), (23.0, -10.5), (24.5, -10.0), (30, -10.0)])
+    gx, gy, gpsi, _ = mu['track'].at(mu['s'] + dD)
+    D = np.stack([gx - np.sin(gpsi) * 1.0, gy + np.cos(gpsi) * 1.0, np.full(N, 4.5)], 1)
+    hx, hy, _, _ = mu['track'].at(mu['s'] + 7.0)
+    tgtD = np.stack([hx, hy, np.full(N, 0.8)], 1)
+    # ---- E (24 - 30 s): the Mustang brakes and dives left into the alley; the camera overshoots like the police,
+    # swings wide over the far kerb opposite the alley mouth, then climbs above the roofs
+    p24 = D[I(24.0)]
+    ax0 = ALLEY_XC + 0.2
+    E = world([(23.6, tuple(D[I(23.6)])), (24.0, tuple(p24)), (25.0, (p24[0] - 20.5, p24[1] + 0.2, 5.0)), (26.0, (ax0 + 5.7, -4.2, 6.2)),
+               (27.0, (ax0, -2.2, 7.0)), (28.0, (ax0, -5.0, 14.0)), (29.0, (ax0 + 0.1, -9.6, 27.0)), (30.0, (ax0 + 0.2, -14.0, 35.0))])
+    wE = sstep(T, 27.6, 29.6)[:, None]
+    far = np.array([ax0 + 60.0 * math.sin(math.radians(10)), -14.0 - 60.0 * math.cos(math.radians(10)), 0.0])
+    tgtE = mpos * (1 - wE) + far * wE
+
+    rigs = [(A, look(A, tgtA)), (B, look(B, tgtB)), (Cc, look(Cc, sill)), (D, look(D, tgtD)), (E, look(E, tgtE))]
+    edges = [(13.7, 15.0), (18.0, 19.0), (20.6, 21.4), (23.7, 24.3)]
     W = np.zeros((len(rigs), N))
     prev = np.ones(N)
     for i, (a, b) in enumerate(edges):
@@ -444,34 +443,33 @@ def build_camera(V):
     pos = gauss(pos, 0.07)
     dirv = gauss(dirv, 0.06)
     dirv /= np.linalg.norm(dirv, axis=1)[:, None]
-    # keep the very first frames exactly on the calibrated pose
     w0 = sstep(T, 0.0, 0.5)[:, None]
     dirv = d0 * (1 - w0) + dirv * w0
     dirv /= np.linalg.norm(dirv, axis=1)[:, None]
 
     # a real drone is never perfectly still: slight breathing of position and aim, growing with speed.
-    # Off in the first half second (frame 0 must match the reference), under the SUV, and in the close two-shot.
+    # Off on frame 0, during the faces (7-11 s) and under the SUV.
     rngc = np.random.default_rng(77)
     spd = np.linalg.norm(np.gradient(pos, DT, axis=0), axis=1)
-    life = sstep(T, 0.5, 2.0) * (1 - sstep(T, 16.2, 16.8) * (1 - sstep(T, 18.5, 19.2))) * (1 - 0.75 * sstep(T, 8.0, 8.8) * (1 - sstep(T, 10.8, 11.5)))
-    amp = (0.025 + 0.05 * np.clip(spd / 20.0, 0, 1)) * life
+    life = sstep(T, 0.5, 2.0) * (1 - sstep(T, 6.6, 7.2) * (1 - sstep(T, 11.0, 11.8))) * (1 - sstep(T, 15.8, 16.3) * (1 - sstep(T, 18.0, 18.6)))
+    amp = (0.02 + 0.045 * np.clip(spd / 20.0, 0, 1)) * life
     pos = pos + np.stack([_noise(rngc, 0.35), _noise(rngc, 0.35), 0.6 * _noise(rngc, 0.35)], 1) * amp[:, None]
-    aim = (0.0025 + 0.004 * np.clip(spd / 20.0, 0, 1)) * life
+    aim = (0.002 + 0.004 * np.clip(spd / 20.0, 0, 1)) * life
     dirv = dirv + np.stack([_noise(rngc, 0.3), _noise(rngc, 0.3), _noise(rngc, 0.3)], 1) * aim[:, None]
     dirv /= np.linalg.norm(dirv, axis=1)[:, None]
 
-    # bank from horizontal lateral acceleration (only a drone-like lean, never in the tight passes)
+    # bank from lateral acceleration, like a drone leaning into its turns; horizon level while the car is on two wheels
     vel = np.gradient(pos, DT, axis=0)
     acc = gauss(np.gradient(vel, DT, axis=0), 0.32)
     right = np.stack([dirv[:, 1], -dirv[:, 0], np.zeros(N)], 1)
     right /= np.linalg.norm(right, axis=1)[:, None]
     a_r = np.sum(acc * right, axis=1)
     bank = np.clip(0.42 * np.arctan(a_r / 9.81), -math.radians(15), math.radians(15))
-    mask = (1 - sstep(T, 7.4, 8.2) * (1 - sstep(T, 10.9, 11.6))) * (1 - sstep(T, 16.3, 16.9) * (1 - sstep(T, 18.5, 19.1))) * (1 - sstep(T, 26.6, 27.4)) * sstep(T, 0.3, 1.5)
-    mask = mask * (1 - 0.8 * sstep(T, 18.9, 19.3) * (1 - sstep(T, 20.4, 20.9)))      # keep the horizon level while the car is on two wheels
+    mask = sstep(T, 0.3, 1.5) * (1 - sstep(T, 8.6, 9.0) * (1 - sstep(T, 11.0, 11.6))) * (1 - sstep(T, 15.8, 16.3) * (1 - sstep(T, 18.0, 18.6))) \
+        * (1 - 0.8 * sstep(T, 18.9, 19.2) * (1 - sstep(T, 20.5, 21.0))) * (1 - sstep(T, 26.3, 27.0))
     bank = gauss(bank * mask, 0.2)
-    focal = keyf([(0, 24), (4.0, 28), (6.5, 33), (7.5, 35), (8.2, 40), (8.9, 50), (10.7, 50), (11.8, 32), (12.6, 28), (16.2, 28), (16.9, 18),
-                  (18.5, 18), (19.4, 24), (21.0, 24), (21.8, 28), (24.4, 28), (25.2, 24), (30, 24)])
+    focal = keyf([(0, 24), (3.5, 24), (7.0, 28), (9.0, 50), (11.0, 50), (12.6, 28), (14.9, 28), (16.3, 18), (18.0, 18), (19.5, 24),
+                  (21.0, 24), (24.0, 28), (27.0, 24), (30, 24)])
     up0 = np.cross(right, dirv)
     up = up0 * np.cos(bank)[:, None] + right * np.sin(bank)[:, None]
     return dict(pos=pos, dir=dirv, up=up, right=right, bank=bank, focal=focal, W=W)

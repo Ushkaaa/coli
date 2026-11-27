@@ -728,14 +728,14 @@ class City:
         for (yn, ys) in ((L.S8_Y + L.S8_HW + 2.4, L.S8_Y - L.S8_HW - 2.4), (72.6, 57.4)):
             x = -46.0
             while x > L.W1_X + 14:
-                if not (L.SEC_X - 9 < x < L.SEC_X + 9) and not (L.SEC2_X - 9 < x < L.SEC2_X + 9):
+                if not (L.SEC_X - 9 < x < L.SEC_X + 9) and not (L.SEC2_X - 9 < x < L.SEC2_X + 9) and not (L.ALLEY_X0 - 12 < x < L.ALLEY_X1 + 12):
                     self.tree(x, yn, rng.uniform(0.7, 0.9))
                 if not (L.ALLEY_X0 - 11 < x - 6 < L.ALLEY_X1 + 11) or yn > 50:
                     self.tree(x - 6, ys, rng.uniform(0.7, 0.9))
                 x -= 15.0
             x = -52.0
             while x > L.W1_X + 14:
-                if not (L.SEC_X - 6 < x < L.SEC_X + 6) and not (L.SEC2_X - 6 < x < L.SEC2_X + 6):
+                if not (L.SEC_X - 6 < x < L.SEC_X + 6) and not (L.SEC2_X - 6 < x < L.SEC2_X + 6) and not (L.ALLEY_X0 - 10 < x < L.ALLEY_X1 + 10):
                     self.lamp(x, yn - 1.4, (0, -1), hgt=7.5)
                 x -= 38.0
         # signals at full intersections (red for the jam), mast arms kept on the right-hand side

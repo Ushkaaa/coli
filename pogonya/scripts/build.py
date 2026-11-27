@@ -85,8 +85,8 @@ for nm, kind in (('o2', 'sedan'), ('o3', 'hatch'), ('o4', 'suv'), ('o5', 'sedan'
 ms = V['mustang']
 fa = PO.fr(ms['a'])
 ft = np.arange(A.NF) / 24.0
-tail = np.where(fa < -2.5, 9.0, 2.0) * (ft < 29.75)
-head = 9.0 * (ft < 29.75)
+tail = np.where(fa < -2.5, 9.0, 2.0) * (ft < 29.6)
+head = 9.0 * (ft < 29.6)
 for m, vals in ((mu['mats']['tail'], tail), (mu['mats']['head'], head)):
     b = m.node_tree.nodes['Principled BSDF']
     idx = list(b.inputs).index(b.inputs['Emission Strength'])
@@ -98,7 +98,7 @@ for sgn in (-1, 1):
     lo.parent = mu['body']
     lo.location = (mu['x_of'](0) + 0.12, sgn * 0.61, 0.62)
     lo.rotation_euler = (0, math.radians(-85), 0)
-    bake(ld, 'energy', 1300.0 * (ft < 29.75), index=0)
+    bake(ld, 'energy', 1300.0 * (ft < 29.6), index=0)
 
 # ---------------------------------------------------------------- people
 c_pp = new_collection('People')
