@@ -141,11 +141,38 @@ else:
     sc.cycles.use_light_tree = True
     sc.render.use_persistent_data = False
     sc.render.threads_mode = 'AUTO'
+# In the flat (Workbench) modes emission is not drawn, so lights that matter for the story are shown by colour:
+# police roof bars flash, the Mustang's brake lights flare and all its lights go dark when it hides in the alley.
+LIT = {}
+if mode in ('clay', 'blockout'):
+    for m in bpy.data.materials:
+        n = m.name
+        if not (n.startswith(('lb_red', 'lb_blue', 'lb_white')) or n in ('mustang_tail', 'mustang_head')):
+            continue
+        ad = m.node_tree.animation_data if m.use_nodes else None
+        if ad is None or ad.action is None:
+            continue
+        fcs = [fc for fc in ad.action.fcurves if 'default_value' in fc.data_path]
+        if not fcs:
+            continue
+        on = (1.0, 0.05, 0.05) if (n.startswith('lb_red') or n == 'mustang_tail') else ((0.1, 0.25, 1.0) if n.startswith('lb_blue') else (1.0, 0.97, 0.8))
+        ref = 9.0 if n.startswith('mustang') else (8.0 if n.startswith('lb_white') else 45.0)
+        LIT[n] = (m, fcs[0], on, ref)
+
+
+def sync_lights(f):
+    for n, (m, fc, on, ref) in LIT.items():
+        k = max(0.0, min(1.0, fc.evaluate(f) / ref))
+        k = 0.12 + 0.88 * k ** 0.5 if k > 0.01 else 0.07
+        m.diffuse_color = (on[0] * k, on[1] * k, on[2] * k, 1.0)
+
+
 for f in frames:
     p = os.path.join(out, f'{mode}_{f:04d}')
     if os.path.exists(p + ('.png' if fmt == 'PNG' else '.jpg')):
         continue
     sc.frame_set(f)
+    sync_lights(f)
     sc.render.filepath = p
     t = time.time()
     bpy.ops.render.render(write_still=True)
