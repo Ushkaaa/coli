@@ -19,6 +19,7 @@ def fr(a):
 # ----------------------------------------------------------------------------
 # static traffic
 # ----------------------------------------------------------------------------
+NEAR_Y0, NEAR_Y1 = -26.0, 206.0          # stretch of the jam kept as separate cars (camera and heroes pass close)
 KINDS = ['sedan', 'suv', 'hatch', 'van', 'pickup', 'boxvan', 'bus']
 LEN = {'sedan_grey': 4.75, 'sedan': 4.75, 'suv': 4.85, 'hatch': 4.25, 'van': 5.1, 'pickup': 5.6, 'boxvan': 6.2, 'bus': 12.0}
 
@@ -37,8 +38,8 @@ def add_static_traffic(coll, meshes, rng, cam_y_reserved):
 
     # ---- the jam: four lanes heading +Y, bumper to bumper, brake lights on
     for li, lx in enumerate(L.JAM):
-        y = -292.0 + rng.uniform(0, 4)
-        while y < 432.0:
+        y = NEAR_Y0 + rng.uniform(0, 4)
+        while y < NEAR_Y1:
             p = rng.random()
             if li == 3 and p < 0.035:
                 kind = 'bus'
@@ -52,16 +53,20 @@ def add_static_traffic(coll, meshes, rng, cam_y_reserved):
             if li == 0 and cam_y_reserved[0] < yc + ln / 2 and yc - ln / 2 < cam_y_reserved[1]:
                 continue
             put(kind, True, lx + rng.uniform(-0.22, 0.22), yc, math.pi / 2 + rng.uniform(-0.025, 0.025), L.hill(lx, yc))
-    # far part of the jam: merged into long low masses (tiny separate cars flicker in a video reference)
+    # the rest of the jam (far ahead and behind the start): merged into short dense lumps two or three cars long.
+    # Separate cars only where the camera or the heroes pass close; tiny separate cars flicker in a video reference.
     far = MeshBuilder()
     grey = mat('far_traffic_mass', (0.3, 0.3, 0.31), rough=0.6)
     for lx in L.JAM:
-        y = 434.0
-        while y < 1480.0:
-            ln = float(rng.uniform(22, 40))
-            z0 = L.hill(lx, y + ln / 2)
-            far.box(lx - 0.95, lx + 0.95, y, y + ln, z0 + 0.3, z0 + 1.5, grey)
-            y += ln + float(rng.uniform(1.5, 3.0))
+        for ya, yb in ((-292.0, NEAR_Y0 - 1.5), (NEAR_Y1 + 3.0, 1480.0)):
+            y = ya + float(rng.uniform(0, 3))
+            while y < yb:
+                ln = min(float(rng.uniform(9, 14.5)), yb - y)
+                z0 = L.hill(lx, y + ln / 2)
+                jx = float(rng.uniform(-0.15, 0.15))
+                far.box(lx - 0.93 + jx, lx + 0.93 + jx, y, y + ln, z0 + 0.28, z0 + 1.02, grey)
+                far.box(lx - 0.78 + jx, lx + 0.78 + jx, y + 0.9, y + ln - 0.9, z0 + 1.02, z0 + 1.48, grey)
+                y += ln + float(rng.uniform(1.3, 2.4))
     far.build('FarTrafficMass', coll)
     # ---- kerb parking on the chase street (y=-8) and S1, both sides, with free mouths
     def row(x0, x1, y, yaw, fill=0.7, skip=()):
