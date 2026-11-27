@@ -3,3 +3,4 @@ out/frames_clay/
 out/*.blend1
 out/log_*.txt
 scripts/__pycache__/
+out/frames_blockout/
