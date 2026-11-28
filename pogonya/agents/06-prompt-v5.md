@@ -6,6 +6,9 @@
 1. Картинка переулка больше не прикладывается; переулок описан только словами (кирпич, лестницы, баки, фонарь).
 2. Этап 7 прямо говорит: вся сцена на открытой улице, переулка ещё не видно, машина едет прямо.
 3. Этап 8: вход в переулок появляется только с 24-й секунды, камера в переулок не заходит.
+4. Язык реплик: в прогоне версии 4 коп и Зейд заговорили по-китайски (модель перевела реплики). Теперь перед
+   каждой репликой стоит «Dialogue language: American English … says in American English» — так советует
+   инструкция к Seedance 2.5 именно на этот случай.
 
 Серая модель та же: `out/render_clay.mp4`. Настройки те же: `seedance_2_5`, `omni_reference`, `duration: 30`,
 `16:9`, `draft: true`, `generate_audio: true`.
@@ -96,17 +99,17 @@ Primary event: deep in the alley the Mustang rolls to a stop and its brake light
 End state: rooftops, the dark slot with the dark car in it, red-and-blue lights receding, the camera still drifting upward as the shot ends.
 
 [Audio]
-Dialogue language: American English. Diegetic sound only. No music. No subtitles.
+Dialogue language: American English for every spoken line. Exactly three spoken lines in the whole film, each said once, word for word as written. Diegetic sound only. No music. No subtitles.
 0-4s: <the hum of a gridlocked city, idling engines passing under the lens, scattered horns, one siren wailing closer>
-4-8s: <the siren swells and cuts to a chirp, heavy brakes squeal, the Mustang's V8 idles in a low lumpy burble>. From about 5s the officer speaks through the police loudhailer, amplified, metallic, echoing off the towers, the last word barked: {Black Mustang! Pull over and turn off the engine — now!}
-8-11s: <the street falls quiet: V8 idle, the tick of the lightbar>. At about 10s Zade says inside the car, low, calm, dry, almost amused: {Hold on, ladies.} <the gear lever clunks>
+4-8s: <the siren swells and cuts to a chirp, heavy brakes squeal, the Mustang's V8 idles in a low lumpy burble>. From about 5s. Dialogue language: American English. The patrol officer says in American English through the police loudhailer, amplified, metallic, echoing off the towers, the last word barked: {Black Mustang! Pull over and turn off the engine — now!}
+8-11s: <the street falls quiet: V8 idle, the tick of the lightbar>. At about 10s. Dialogue language: American English. Zade says in American English inside the car, low, calm, dry, almost amused: {Hold on, ladies.} <the gear lever clunks>
 11-14s: <the V8 roars to full throttle, a long rising tyre squeal, the siren snaps back on>
-14-18s: <a long angry horn blast and screeching brakes from the civilian SUV; police engine and siren close and loud>. At about 17s, off-screen from inside the Mustang ahead, Sibby says flat and deadpan, unimpressed: {He already sucks.}
+14-18s: <a long angry horn blast and screeching brakes from the civilian SUV; police engine and siren close and loud>. At about 17s. Dialogue language: American English. Off-screen from inside the Mustang ahead, Sibby says in American English, flat and deadpan, unimpressed: {He already sucks.}
 18-21s: <brake squeal, tyres howling through the corner, a heavy thud of suspension landing, throttle>
 21-24s: <the sedan's brakes shriek; the V8 echoes between brick walls; a second siren rises ahead>
 24-27s: <a hard brake squeal, the V8's bark slapping off the alley walls, two sirens whipping past with a falling pitch>
 27-30s: <the engine drops to idle and cuts out; sirens thin and fade across the city; rooftop wind>
 
 [Maintain Consistency]
-One continuous unbroken take matching @video1 from first frame to last: continuous camera motion, continuous space, real-time speed, no cuts, no jumps, no fades. Exactly one black Mustang, gloss black with chrome trim, its lights on until it parks in the alley. Exactly three occupants, each keeping the same face, hair, clothing and seat: Zade driving in the left seat, Addie in the front passenger seat, Sibby in the middle of the back seat. Exactly four identical police SUVs, one officer driving the first; only one of them in frame before the side street. The jam never moves: every jam car keeps its place, lane, heading, shape and colour. Directions of travel and the left-right layout of every street stay as in @video1. One time of day in every stage: golden hour, the same low sun direction, clear sky, dry asphalt. Every surface is photoreal live action; all traffic stays present and solid at every distance.
+One continuous unbroken take matching @video1 from first frame to last: continuous camera motion, continuous space, real-time speed, no cuts, no jumps, no fades. Exactly one black Mustang, gloss black with chrome trim, its lights on until it parks in the alley. Exactly three occupants, each keeping the same face, hair, clothing and seat: Zade driving in the left seat, Addie in the front passenger seat, Sibby in the middle of the back seat. Exactly four identical police SUVs, one officer driving the first; only one of them in frame before the side street. The jam never moves: every jam car keeps its place, lane, heading, shape and colour. Directions of travel and the left-right layout of every street stay as in @video1. One time of day in every stage: golden hour, the same low sun direction, clear sky, dry asphalt. Every surface is photoreal live action; all traffic stays present and solid at every distance. Every spoken word is American English.
 ```
