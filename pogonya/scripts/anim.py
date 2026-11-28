@@ -390,8 +390,8 @@ def build_camera(V):
     # the lunging car, hooking left outside its U-turn
     A = world([(0.0, (6.3, my - 102.0, 3.9)), (2.0, (5.7, my - 66.0, 3.6)), (4.0, (4.3, my - 33.0, 3.4)), (5.0, (3.1, my - 19.0, 3.25)),
                (6.1, (1.95, my - 7.2, 3.0)), (7.0, (0.2, my - 1.4, 2.2)), (8.0, (0.4, my + 4.4, 1.6)),
-               (9.0, (mx - 0.5, my + 5.5, 1.4)), (10.0, (mx + 0.05, my + 4.8, 1.3)), (11.0, (mx + 0.7, my + 4.2, 1.25)),
-               (11.7, (mx + 1.35, my + 5.5, 1.9)), (12.4, (mx + 1.2, my + 9.4, 3.5)), (13.2, (mx - 0.9, my + 9.9, 4.1)),
+               (9.0, (mx - 0.45, my + 4.4, 1.42)), (10.0, (mx + 0.05, my + 3.5, 1.34)), (10.8, (mx + 0.5, my + 3.35, 1.3)),
+               (11.2, (mx + 0.85, my + 3.9, 1.4)), (11.7, (mx + 1.35, my + 5.5, 1.9)), (12.4, (mx + 1.2, my + 9.4, 3.5)), (13.2, (mx - 0.9, my + 9.9, 4.1)),
                (14.0, (mx - 3.6, my + 7.6, 4.5)), (15.0, (mx - 7.5, my + 1.0, 4.6))])
     w1 = sstep(T, 1.6, 5.2)[:, None]
     tgtA = np.array([mx - 1.2, my + 45.0, 2.2]) * (1 - w1) + np.array([mx - 0.2, my + 2.5, 0.8]) * w1
@@ -415,17 +415,21 @@ def build_camera(V):
                        (20.6, (-7.0, -1.2, 1.6)), (21.0, (-10.4, 0.5, 3.5)), (21.4, (-10.0, 1.0, 4.3))])
     yw = gauss(mu['yaw'], 0.28)
     sill = np.stack([mu['x'] + np.sin(yw) * 0.55, mu['y'] - np.cos(yw) * 0.55, np.full(N, 0.35)], 1)
-    # ---- D (21 - 24 s): chase from behind and above along the Mustang's own line
-    dD = keyf([(0, -10.0), (21.0, -10.0), (21.9, -11.5), (23.0, -10.5), (24.5, -10.0), (30, -10.0)])
+    # ---- D (21 - 24 s): chase from behind and above along the Mustang's own line; once the sedan is behind us the
+    # drone swoops down and closes in on the rear-left quarter of the car, close enough to read it as a hero shot
+    dD = keyf([(0, -10.0), (21.0, -10.0), (21.9, -11.5), (22.5, -10.8), (23.3, -5.6), (24.0, -5.6), (30, -5.6)])
+    latD = keyf([(0, 1.0), (22.4, 1.0), (23.3, 1.5), (30, 1.5)])
+    zD = keyf([(0, 4.5), (22.4, 4.5), (23.3, 2.1), (24.0, 2.2), (30, 2.2)])
     gx, gy, gpsi, _ = mu['track'].at(mu['s'] + dD)
-    D = np.stack([gx - np.sin(gpsi) * 1.0, gy + np.cos(gpsi) * 1.0, np.full(N, 4.5)], 1)
-    hx, hy, _, _ = mu['track'].at(mu['s'] + 7.0)
-    tgtD = np.stack([hx, hy, np.full(N, 0.8)], 1)
+    D = np.stack([gx - np.sin(gpsi) * latD, gy + np.cos(gpsi) * latD, zD], 1)
+    aD = keyf([(0, 7.0), (22.4, 7.0), (23.3, 2.5), (30, 2.5)])
+    hx, hy, _, _ = mu['track'].at(mu['s'] + aD)
+    tgtD = np.stack([hx, hy, np.full(N, 0.85)], 1)
     # ---- E (24 - 30 s): the Mustang brakes and dives left into the alley; the camera overshoots like the police,
     # swings wide over the far kerb opposite the alley mouth, then climbs above the roofs
     p24 = D[I(24.0)]
     ax0 = ALLEY_XC + 0.2
-    E = world([(23.6, tuple(D[I(23.6)])), (24.0, tuple(p24)), (25.0, (p24[0] - 20.5, p24[1] + 0.2, 5.0)), (26.0, (ax0 + 5.7, -4.2, 6.2)),
+    E = world([(23.6, tuple(D[I(23.6)])), (24.0, tuple(p24)), (25.0, (mu['x'][I(24.0)] - 10.5, p24[1] + 0.3, 5.0)), (26.0, (ax0 + 5.7, -4.2, 6.2)),
                (27.0, (ax0, -2.2, 7.0)), (28.0, (ax0, -5.0, 14.0)), (29.0, (ax0 + 0.1, -9.6, 27.0)), (30.0, (ax0 + 0.2, -14.0, 35.0))])
     wE = sstep(T, 27.6, 29.6)[:, None]
     far = np.array([ax0 + 60.0 * math.sin(math.radians(10)), -14.0 - 60.0 * math.cos(math.radians(10)), 0.0])
@@ -467,7 +471,7 @@ def build_camera(V):
     mask = sstep(T, 0.3, 1.5) * (1 - sstep(T, 8.6, 9.0) * (1 - sstep(T, 11.0, 11.6))) * (1 - sstep(T, 15.8, 16.3) * (1 - sstep(T, 18.0, 18.6))) \
         * (1 - 0.8 * sstep(T, 18.9, 19.2) * (1 - sstep(T, 20.5, 21.0))) * (1 - sstep(T, 26.3, 27.0))
     bank = gauss(bank * mask, 0.2)
-    focal = keyf([(0, 22), (3.5, 24), (7.0, 28), (9.0, 50), (11.0, 50), (12.6, 28), (14.9, 28), (16.3, 18), (18.0, 18), (19.5, 24),
+    focal = keyf([(0, 22), (3.5, 24), (7.0, 28), (9.0, 50), (9.8, 56), (10.9, 56), (12.6, 28), (14.9, 28), (16.3, 18), (18.0, 18), (19.5, 24),
                   (21.0, 24), (24.0, 28), (27.0, 24), (30, 24)])
     up0 = np.cross(right, dirv)
     up = up0 * np.cos(bank)[:, None] + right * np.sin(bank)[:, None]
