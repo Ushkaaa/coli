@@ -52,7 +52,7 @@ In @video1:
 @image6 defines the patrol officer: heavyset, short grey hair, dark-navy uniform, silver badge. Voice: hoarse, commanding American.
 @image3, @image4, @image5 and @image6 each define one person's face, hair, build and clothing. Do not take their grey backdrops, panel borders or multi-view layouts, and do not interchange these people's faces, clothing, seats or lines.
 @image7 defines the avenue's architecture, facade materials, monorail guideway, traffic density and golden-hour light only, as seen from the air in the opening seconds. Do not use its composition, camera position, vehicles or people.
-@image8 defines the alley's materials and light only: dark red-brown brick, black iron fire escapes, dumpsters, one warm wall lantern. Do not use its composition, its ground-level camera angle, the car in it or the street beyond it.
+@image8 defines the alley's materials and light only: dark red-brown brick, black iron fire escapes, dumpsters, one warm wall lantern. Do not use its composition, its ground-level camera angle or the street beyond it.
 
 [Generation Goal]
 Render the blockout animation of @video1 into the final film: one photoreal live-action shot, a single continuous cinema-drone take with no cuts of any kind. A police chase in downtown Seattle on a cold, clear April evening at golden hour: a black 1967 Mustang with three people inside, gridlocked and boxed in by police, spins around and runs, nearly rolls in a corner, then vanishes into a brick alley and kills its lights while the police scream past. The Mustang stays in frame throughout.
