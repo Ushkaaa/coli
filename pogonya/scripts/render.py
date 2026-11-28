@@ -123,6 +123,35 @@ elif mode == 'clay':
     sc.view_settings.look = 'None'
     sc.world.use_nodes = False
     sc.world.color = (0.80, 0.82, 0.85)
+    # The jam must read as separate, parked cars: grey cars on a grey road with no lane lines turn into a texture that
+    # the video model re-invents every few frames. So the road is dark with white lane lines, traffic bodies get three
+    # distinct light tones (all far lighter than the black Mustang), windows are dark and brake lights are red.
+    import zlib
+    road = {'asphalt': (0.30, 0.30, 0.31), 'patch': (0.27, 0.27, 0.28), 'mark_white': (0.93, 0.93, 0.92), 'mark_yellow': (0.93, 0.93, 0.92),
+            'glass_dark': (0.10, 0.10, 0.11), 'tail_on': (0.92, 0.05, 0.04), 'head_on': (0.97, 0.95, 0.85),
+            'far_traffic_mass': (0.70, 0.70, 0.70), 'paint_neutral_grey': (0.72, 0.72, 0.72)}
+    for m in bpy.data.materials:
+        if m.name in road:
+            m.diffuse_color = (*road[m.name], 1)
+    tones = []
+    for i, v in enumerate((0.90, 0.74, 0.58)):
+        pm = bpy.data.materials.new(f'clay_traffic_{i}')
+        pm.diffuse_color = (v, v, v, 1)
+        tones.append(pm)
+    cache = {}
+    for o in bpy.data.objects:
+        me = o.data if o.type == 'MESH' else None
+        if me is None or 'paint_traffic' not in [m.name for m in me.materials if m]:
+            continue
+        k = zlib.crc32(f'{o.location.x:.2f}{o.location.y:.2f}'.encode()) % len(tones)
+        key = (me.name, k)
+        if key not in cache:
+            me2 = me.copy()
+            for j, mm in enumerate(me2.materials):
+                if mm and mm.name == 'paint_traffic':
+                    me2.materials[j] = tones[k]
+            cache[key] = me2
+        o.data = cache[key]
     for o in bpy.data.objects:
         if o.name == 'Water':
             o.hide_render = True

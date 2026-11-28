@@ -384,16 +384,18 @@ def build_camera(V):
         yw = gauss(st['yaw'], smooth)
         return np.stack([st['x'] + np.cos(yw) * f - np.sin(yw) * l, st['y'] + np.sin(yw) * f + np.cos(yw) * l, z], 1)
 
-    # ---- A (0 - 14 s): dive from the reference pose, flatten along the driver's side, wrap round the nose to the
-    # windshield (the one slow moment), then get pushed back and up by the lunging car, hooking left outside its U-turn
-    A = world([(0.0, tuple(P0)), (1.2, (P0[0] - 2.4, 11.0, 63.6)), (2.4, (P0[0] - 6.7, 30.5, 48.7)), (3.5, (mx + 8.0, my - 56.0, 30.0)),
-               (5.0, (mx + 0.1, my - 30.0, 8.0)), (6.1, (1.95, my - 7.2, 3.5)), (7.0, (0.2, my - 1.4, 2.2)), (8.0, (0.4, my + 4.4, 1.6)),
+    # ---- A (0 - 14 s): starts LOW, 3-4 m above the road, skimming the roofs of the jam toward the Mustang (no dive
+    # from height: a wide aerial view of hundreds of tiny cars is what the video model cannot hold steady), slides to
+    # the driver's side, wraps round the nose to the windshield (the one slow moment), then gets pushed back and up by
+    # the lunging car, hooking left outside its U-turn
+    A = world([(0.0, (6.3, my - 102.0, 3.9)), (2.0, (5.7, my - 66.0, 3.6)), (4.0, (4.3, my - 33.0, 3.4)), (5.0, (3.1, my - 19.0, 3.25)),
+               (6.1, (1.95, my - 7.2, 3.0)), (7.0, (0.2, my - 1.4, 2.2)), (8.0, (0.4, my + 4.4, 1.6)),
                (9.0, (mx - 0.5, my + 5.5, 1.4)), (10.0, (mx + 0.05, my + 4.8, 1.3)), (11.0, (mx + 0.7, my + 4.2, 1.25)),
                (11.7, (mx + 1.35, my + 5.5, 1.9)), (12.4, (mx + 1.2, my + 9.4, 3.5)), (13.2, (mx - 0.9, my + 9.9, 4.1)),
                (14.0, (mx - 3.6, my + 7.6, 4.5)), (15.0, (mx - 7.5, my + 1.0, 4.6))])
-    w1 = sstep(T, 0.4, 3.6)[:, None]
+    w1 = sstep(T, 1.6, 5.2)[:, None]
+    tgtA = np.array([mx - 1.2, my + 45.0, 2.2]) * (1 - w1) + np.array([mx - 0.2, my + 2.5, 0.8]) * w1
     w3 = sstep(T, 7.4, 9.0)[:, None]
-    tgtA = (P0 + d0 * 150.0) * (1 - w1) + np.array([mx - 0.2, my + 2.5, 0.8]) * w1
     tgtA = tgtA * (1 - w3) + np.array([mx, my - 0.6, 1.03]) * w3                 # the three faces behind the windshield
     w4 = sstep(T, 11.0, 11.9)[:, None]
     tgtA = tgtA * (1 - w4) + mpos * [1, 1, 0.9] * w4
@@ -443,9 +445,6 @@ def build_camera(V):
     pos = gauss(pos, 0.07)
     dirv = gauss(dirv, 0.06)
     dirv /= np.linalg.norm(dirv, axis=1)[:, None]
-    w0 = sstep(T, 0.0, 0.5)[:, None]
-    dirv = d0 * (1 - w0) + dirv * w0
-    dirv /= np.linalg.norm(dirv, axis=1)[:, None]
 
     # a real drone is never perfectly still: slight breathing of position and aim, growing with speed.
     # Off on frame 0, during the faces (7-11 s) and under the SUV.
@@ -468,7 +467,7 @@ def build_camera(V):
     mask = sstep(T, 0.3, 1.5) * (1 - sstep(T, 8.6, 9.0) * (1 - sstep(T, 11.0, 11.6))) * (1 - sstep(T, 15.8, 16.3) * (1 - sstep(T, 18.0, 18.6))) \
         * (1 - 0.8 * sstep(T, 18.9, 19.2) * (1 - sstep(T, 20.5, 21.0))) * (1 - sstep(T, 26.3, 27.0))
     bank = gauss(bank * mask, 0.2)
-    focal = keyf([(0, 24), (3.5, 24), (7.0, 28), (9.0, 50), (11.0, 50), (12.6, 28), (14.9, 28), (16.3, 18), (18.0, 18), (19.5, 24),
+    focal = keyf([(0, 22), (3.5, 24), (7.0, 28), (9.0, 50), (11.0, 50), (12.6, 28), (14.9, 28), (16.3, 18), (18.0, 18), (19.5, 24),
                   (21.0, 24), (24.0, 28), (27.0, 24), (30, 24)])
     up0 = np.cross(right, dirv)
     up = up0 * np.cos(bank)[:, None] + right * np.sin(bank)[:, None]
