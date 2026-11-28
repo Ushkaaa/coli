@@ -24,7 +24,7 @@
 | 6 | `@image5` | `referensy/sibbi-list-4e36551e.jpg` | Сибби |
 | 7 | `@image6` | `referensy/kop-list-549a008a.jpg` | коп |
 | 8 | `@image7` | `referensy/lok-dron-avenyu-0380a519.jpg` | авеню с высоты: только архитектура, материалы, свет |
-| 9 | `@image8` | `referensy/lok-pereulok-603f1b5f.jpg` | переулок: только материалы и свет |
+| 9 | `@image8` | `referensy/lok-pereulok-bez-mashiny.png` (версия без машины; исходник — `lok-pereulok-603f1b5f.jpg`) | переулок: только материалы и свет |
 
 Не прикладывать: `lok-5-avenyu-3f87cba5.jpg` (авеню с уровня улицы), `mustang-geroj-…`, `policiya-geroj-…` — это готовые сцены со своим ракурсом.
 
