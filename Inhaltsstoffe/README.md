@@ -6,3 +6,6 @@
 - **bilder/**: alle Bilder einzeln
 
 Hinweis: Die Karte «Nanosomen» wurde ergänzt, weil im Text nichts angegeben war. Bitte mit dem Lehrmittel vergleichen.
+
+## Quizlet
+`Quizlet_Inhaltsstoffe.txt` und `Quizlet_Nagelveraenderungen.txt`: in Quizlet «Lernset erstellen» → «Importieren», Inhalt einfügen, Trennzeichen: «Tab» und «Neue Zeile».
