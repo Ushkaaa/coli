@@ -1,5 +1,6 @@
 # Inhaltsstoffe & Nagelveränderungen – Lernkarten
 
+- **Kosmetik_Lernkarten_komplett.docx**: alles in einem Dokument (Inhaltsstoffe + Nagelveränderungen + Übersicht)
 - **Inhaltsstoffe_Lernkarten.docx**: 12 Karten (Bild, Allgemeines, Wirkungen, Einsatzmöglichkeiten, Merksatz) + Übersichtstabelle zum Abfragen
 - **Nagelveraenderungen_Lernkarten.docx**: 11 Karten (Bild, Aussehen, Ursachen, Behandlung)
 - **Lernkarten.html**: interaktive Karten für Handy/PC (umdrehen, gewusst/nochmal, Quiz, Liste); funktioniert offline, die Bilder sind in der Datei enthalten
